@@ -1,0 +1,40 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "customarchdental",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-08-28",
+
+  // Static site lives in ./public. The Worker runs before every request so it can
+  // enforce the preview password, canonicalise hosts, and add security headers.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+
+  // Keeps the *.workers.dev URL alive as a fallback / sanity check.
+  "workers_dev": true,
+
+  "observability": { "enabled": true },
+
+  // Non-secret configuration. Secrets (SITE_PASSWORD, SESSION_SECRET, RESEND_API_KEY,
+  // INQUIRY_TO) are set with `wrangler secret put <NAME>` — see README.
+  "vars": {
+    // "on" = password required (default). Set to "off" at launch to open the site.
+    "PREVIEW_GATE": "on",
+    // Every host listed in REDIRECT_HOSTS 301s to CANONICAL_HOST (path + query preserved).
+    "CANONICAL_HOST": "customarch.dental",
+    "REDIRECT_HOSTS": "www.customarch.dental,customarchdental.com,www.customarchdental.com"
+  },
+
+  // Custom domains. Both zones (customarch.dental and customarchdental.com) must exist in
+  // this Cloudflare account before deploying — see README "DNS & domains".
+  "routes": [
+    { "pattern": "customarch.dental", "custom_domain": true },
+    { "pattern": "www.customarch.dental", "custom_domain": true },
+    { "pattern": "customarchdental.com", "custom_domain": true },
+    { "pattern": "www.customarchdental.com", "custom_domain": true }
+  ]
+}

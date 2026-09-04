@@ -1,0 +1,13 @@
+# Copy to .dev.vars for local development (`npm run dev`). Never commit .dev.vars.
+
+# Password visitors must enter while PREVIEW_GATE is "on".
+SITE_PASSWORD=change-me
+
+# Signs the session cookie. Generate one with:  openssl rand -base64 32
+SESSION_SECRET=replace-with-a-long-random-string
+
+# Optional — contact form delivery through Resend (https://resend.com).
+# Leave unset and the form reports that delivery isn't configured yet.
+# RESEND_API_KEY=re_xxxxxxxxx
+# INQUIRY_TO=you@yourcompany.com
+# INQUIRY_FROM=CustomArch Dental <inquiries@customarch.dental>

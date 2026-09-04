@@ -1,0 +1,183 @@
+# customarch.dental
+
+Landing site for **CustomArch Dental**, a technology-first full-arch dental laboratory serving DSOs, clinics, and partner labs.
+
+The site is static HTML/CSS/JS served by a single **Cloudflare Worker** that also:
+
+- password-protects the whole site while it's in preview (`PREVIEW_GATE`),
+- 301-redirects `customarchdental.com`, `www.customarchdental.com`, and `www.customarch.dental` to `https://customarch.dental`,
+- adds security headers (CSP, HSTS, no-index while gated),
+- handles the contact form at `POST /api/inquiry`.
+
+Deploys run from **GitHub Actions** on every push to `main`.
+
+---
+
+## Project layout
+
+```
+public/                  Static site (served by Workers Static Assets)
+  index.html             Landing page
+  404.html               Not-found page
+  robots.txt             Disallow-all while in preview
+  assets/styles.css      Styles
+  assets/app.js          Nav, reveal animations, contact form
+  assets/fonts/          Self-hosted Inter + Manrope (variable, latin subset)
+src/
+  index.ts               Worker: host redirects → preview gate → API → static assets
+  gate.ts                Server-rendered password page
+  inquiry.ts             Contact form → Resend (optional)
+  http.ts, env.ts        Helpers and binding types
+scripts/
+  arch.mjs               Regenerates the hero arch illustration in index.html
+  og.html                Template for the Open Graph image (public/og.png)
+wrangler.jsonc           Worker config: assets, vars, custom domains
+.github/workflows/       CI: typecheck + dry-run on PRs, deploy on main
+```
+
+No build step. Edit files in `public/`, push, done.
+
+---
+
+## Local development
+
+```bash
+npm install
+cp .dev.vars.example .dev.vars   # then set SITE_PASSWORD and SESSION_SECRET
+npm run dev                      # → http://localhost:8787
+npm run check                    # typecheck + `wrangler deploy --dry-run`
+```
+
+---
+
+## First-time setup (do these in order)
+
+Custom Domains on Workers require the zones to be **active in Cloudflare** before the first deploy, so DNS comes first.
+
+### 1. Add both domains to Cloudflare
+
+For **`customarch.dental`** and then again for **`customarchdental.com`**:
+
+1. Cloudflare dashboard → **Add a domain** → enter the domain → **Free** plan → Continue.
+2. Cloudflare scans the existing DNS records. **Delete any `A`, `AAAA`, or `CNAME` records for `@` (the root) and `www`** — these are GoDaddy parking records, and a Worker Custom Domain can't be created on top of an existing CNAME. Keep `MX`/`TXT` records if you use email on the domain.
+3. Cloudflare shows two nameservers (for example `ada.ns.cloudflare.com` and `bob.ns.cloudflare.com`). Copy them — each domain may get a different pair.
+
+### 2. Point GoDaddy at Cloudflare
+
+For each domain, in GoDaddy:
+
+1. Sign in → **My Products** → **Domains** → select the domain → **DNS** (or **Manage DNS**).
+2. Check **DNSSEC** (under DNS → *DNSSEC*). If it is **on**, turn it **off** first and wait for the DS record to expire (usually 24–48 h) before changing nameservers, otherwise the domain will fail to resolve. Most GoDaddy domains have it off by default.
+3. Scroll to **Nameservers** → **Change** → **I'll use my own nameservers** → enter the two Cloudflare nameservers → **Save**. Remove any other nameservers so only the two Cloudflare ones remain. GoDaddy may ask you to confirm by email or 2FA.
+4. Make sure GoDaddy **Forwarding** for `customarchdental.com` is **off** (Domain → *Forwarding*). The Worker handles that redirect and will conflict with GoDaddy's.
+5. Wait until each domain shows **Active** on Cloudflare's *Domains* page. This is usually minutes but can take up to 24 h. You can check with:
+
+   ```bash
+   dig ns customarch.dental @1.1.1.1
+   dig ns customarchdental.com @1.1.1.1
+   ```
+
+If a zone sits in *Pending Nameserver Update* for more than a day, see Cloudflare's [pending-nameservers checklist](https://developers.cloudflare.com/dns/zone-setups/troubleshooting/pending-nameservers/).
+
+### 3. Create the Cloudflare API token and add GitHub secrets
+
+1. Cloudflare → profile menu → **My Profile** → **API Tokens** → **Create Token** → use the **Edit Cloudflare Workers** template.
+2. *Account Resources*: your account. *Zone Resources*: **Specific zone** → add both `customarch.dental` and `customarchdental.com`.
+3. Add one more permission row: **Zone → DNS → Edit** (Custom Domains create DNS records on your behalf).
+4. Continue → Create Token → copy it.
+5. Find your **Account ID** on the *Workers & Pages* overview page (right-hand sidebar).
+6. GitHub → this repo → **Settings** → **Secrets and variables** → **Actions** → add:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+
+### 4. Deploy
+
+Push to `main` (or run the *Deploy* workflow manually from the Actions tab). The workflow typechecks, dry-runs, then runs `wrangler deploy`, which uploads the site and attaches all four custom domains.
+
+To deploy from your machine instead:
+
+```bash
+npx wrangler login
+npx wrangler deploy
+```
+
+### 5. Set the preview password
+
+The gate **fails closed**: until `SITE_PASSWORD` exists, every visitor sees a "preview access hasn't been configured" page and nothing else. Set the secrets right after the first deploy:
+
+```bash
+npx wrangler secret put SITE_PASSWORD      # the password you'll share with reviewers
+npx wrangler secret put SESSION_SECRET     # paste the output of: openssl rand -base64 32
+```
+
+Or in the dashboard: *Workers & Pages* → `customarchdental` → **Settings** → **Variables & Secrets** → *Add* → type **Secret**.
+
+Then open `https://customarch.dental`, enter the password, and you're in.
+
+---
+
+## How the preview gate works
+
+- Every request runs through the Worker first (`run_worker_first`). Without a valid session cookie, HTML requests get the password page (HTTP 401) and everything else gets a bare 401.
+- A correct password sets an `HttpOnly; Secure; SameSite=Lax` cookie valid for **30 days**, signed with HMAC-SHA256 using `SESSION_SECRET` and bound to the current `SITE_PASSWORD`. Changing either one logs everyone out.
+- Password comparison is constant-time.
+- While the gate is on, all responses carry `X-Robots-Tag: noindex, nofollow` and `Cache-Control: private`, and `robots.txt` disallows everything.
+- Always public: `/robots.txt`, `/favicon.svg`, and `/assets/fonts/*` (the password page needs them).
+- Endpoints: `POST /__preview/login`, `GET /__preview/logout` (also linked in the footer while gated).
+
+**Recommended:** add a rate-limiting rule for the login endpoint so the password can't be brute-forced. Cloudflare → `customarch.dental` → **Security** → **WAF** → **Rate limiting rules** → *Create*: if URI path equals `/__preview/login` and method `POST`, more than 10 requests per minute → Block. The Free plan includes one rate-limiting rule.
+
+### Launching (turning the gate off)
+
+1. In `wrangler.jsonc`, set `"PREVIEW_GATE": "off"`.
+2. Replace `public/robots.txt` with the allow-all version shown in its comments.
+3. Push to `main`.
+
+No code changes needed; the "Sign out of preview" footer link disappears automatically.
+
+---
+
+## Domain redirects
+
+Handled inside the Worker (see `CANONICAL_HOST` / `REDIRECT_HOSTS` in `wrangler.jsonc`). Path and query string are preserved.
+
+| Request host               | Result                                   |
+| -------------------------- | ---------------------------------------- |
+| `customarch.dental`        | serves the site                          |
+| `www.customarch.dental`    | 301 → `https://customarch.dental/…`      |
+| `customarchdental.com`     | 301 → `https://customarch.dental/…`      |
+| `www.customarchdental.com` | 301 → `https://customarch.dental/…`      |
+
+This works because all four hostnames are attached to the Worker as Custom Domains. If you'd rather not bring `customarchdental.com` into Cloudflare at all, delete its two entries from `routes` in `wrangler.jsonc` and use GoDaddy's built-in **Forwarding** (Domain → Forwarding → Permanent 301 → `https://customarch.dental`) instead.
+
+---
+
+## Contact form
+
+`POST /api/inquiry` accepts JSON or form data (`name`, `email`, `organization`, `orgType`, `message`, plus a `website` honeypot). It validates input and enforces same-origin.
+
+Delivery uses [Resend](https://resend.com). Until it's configured, the form tells the visitor delivery isn't set up and to email `hello@customarch.dental` — leads are never silently dropped. To enable it:
+
+```bash
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put INQUIRY_TO        # inbox that receives inquiries
+npx wrangler secret put INQUIRY_FROM      # optional, default: CustomArch Dental <inquiries@customarch.dental>
+```
+
+The `INQUIRY_FROM` domain must be verified in Resend.
+
+---
+
+## Regenerating assets
+
+- **Hero arch illustration** (`public/index.html`): `node scripts/arch.mjs` after editing `scripts/arch.mjs`.
+- **Open Graph image** (`public/og.png`, 1200×630): edit `scripts/og.html`, then
+  `npx playwright screenshot --viewport-size=1200,630 scripts/og.html public/og.png`.
+
+---
+
+## Placeholders to confirm before launch
+
+- `hello@customarch.dental` (contact email, JSON-LD, form fallback copy)
+- Copy in the Solutions / Workflow / Technology / Materials sections — written as a starting point, not verified claims
+- "We reply within one business day" in the contact form

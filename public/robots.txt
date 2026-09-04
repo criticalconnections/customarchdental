@@ -1,0 +1,7 @@
+# Preview: nothing on this host should be indexed yet.
+# Once PREVIEW_GATE is "off", replace this with:
+#   User-agent: *
+#   Allow: /
+#   Sitemap: https://customarch.dental/sitemap.xml
+User-agent: *
+Disallow: /
