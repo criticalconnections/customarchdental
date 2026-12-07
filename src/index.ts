@@ -7,7 +7,7 @@ const COOKIE_NAME = "ca_preview";
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const GATE_PREFIX = "/__preview";
 /** Paths that never require the preview password (crawler hints + assets the gate page itself needs). */
-const ALWAYS_PUBLIC = new Set(["/robots.txt", "/favicon.svg", "/favicon.ico"]);
+const ALWAYS_PUBLIC = new Set(["/robots.txt", "/favicon.svg", "/favicon.ico", "/assets/arch.svg"]);
 const PUBLIC_PREFIXES = ["/assets/fonts/"];
 
 function isPublicPath(pathname: string): boolean {

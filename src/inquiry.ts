@@ -71,7 +71,7 @@ export async function handleInquiry(request: Request, url: URL, env: Env): Promi
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      from: env.INQUIRY_FROM ?? "CustomArch Dental <inquiries@customarch.dental>",
+      from: env.INQUIRY_FROM ?? "Custom Arch Dental <inquiries@customarch.dental>",
       to: [env.INQUIRY_TO],
       reply_to: email,
       subject: `New full-arch inquiry — ${name}${organization ? ` (${organization})` : ""}`,

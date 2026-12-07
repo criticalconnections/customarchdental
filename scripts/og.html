@@ -6,42 +6,41 @@
 <meta charset="utf-8">
 <style>
   @font-face { font-family: "Inter"; font-weight: 400 600; src: url("../public/assets/fonts/inter-latin-var.woff2") format("woff2"); }
-  @font-face { font-family: "Manrope"; font-weight: 600 800; src: url("../public/assets/fonts/manrope-latin-var.woff2") format("woff2"); }
+  @font-face { font-family: "Manrope"; font-weight: 400 800; src: url("../public/assets/fonts/manrope-latin-var.woff2") format("woff2"); }
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
   body {
-    position: relative; background: #06090f; color: #eaf0f7; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased;
+    position: relative; background: #fff; color: #00205b; font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased;
     background-image:
-      radial-gradient(70rem 40rem at 10% -10%, rgba(62,224,255,.20), transparent 60%),
-      radial-gradient(40rem 30rem at 95% 110%, rgba(124,242,196,.14), transparent 60%),
-      linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
-    background-size: auto, auto, 56px 56px, 56px 56px;
+      radial-gradient(70rem 40rem at 10% -10%, rgba(56,112,184,.14), transparent 60%),
+      radial-gradient(18px 18px at center, rgba(0,32,91,.10) 1px, transparent 1.5px);
+    background-size: auto, 32px 32px;
   }
   .wrap { position: absolute; inset: 64px 72px; display: flex; flex-direction: column; justify-content: space-between; }
-  .brand { display: flex; align-items: center; gap: 16px; font: 700 30px Manrope, sans-serif; letter-spacing: -.01em; }
-  .brand span { color: #8f9db0; font-weight: 600; }
-  .brand svg { width: 52px; height: 52px; }
-  .eyebrow { font: 500 15px ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .18em; text-transform: uppercase; color: #3ee0ff; margin-bottom: 22px; display: flex; align-items: center; gap: 12px; }
-  .eyebrow::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: #3ee0ff; box-shadow: 0 0 0 6px rgba(62,224,255,.15); }
-  h1 { margin: 0; font: 800 76px/1.04 Manrope, sans-serif; letter-spacing: -.035em; max-width: 960px; }
-  h1 .grad { background: linear-gradient(92deg, #3ee0ff, #7cf2c4); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .foot { display: flex; justify-content: space-between; align-items: flex-end; font-size: 22px; color: #8f9db0; }
-  .foot b { color: #eaf0f7; font-weight: 600; }
+  .brand { display: flex; align-items: center; gap: 22px; }
+  .brand img { height: 44px; width: auto; }
+  .brand span { font: 600 15px Manrope, sans-serif; letter-spacing: .26em; text-transform: uppercase; padding-left: 22px; border-left: 1px solid rgba(0,32,91,.18); }
+  .brand em { font-style: normal; color: #3870b8; }
+  .eyebrow { display: flex; align-items: center; gap: 14px; font: 600 15px Manrope, sans-serif; letter-spacing: .24em; text-transform: uppercase; color: #3870b8; margin-bottom: 24px; }
+  .eyebrow::before { content: ""; width: 22px; height: 15px; background: #3870b8; -webkit-mask: url("../public/assets/arch.svg") center/contain no-repeat; mask: url("../public/assets/arch.svg") center/contain no-repeat; }
+  h1 { margin: 0; font: 600 78px/1.04 Manrope, sans-serif; letter-spacing: -.035em; max-width: 960px; color: #00205b; }
+  h1 .accent { color: #3870b8; }
+  .foot { display: flex; justify-content: space-between; align-items: flex-end; font-size: 22px; color: #65718d; }
+  .foot b { color: #00205b; font-weight: 600; }
   .chips { display: flex; gap: 10px; }
-  .chips span { font-size: 17px; color: #c2ccd8; padding: 10px 16px; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; }
-  .mark { position: absolute; right: -60px; top: 70px; width: 560px; height: 560px; opacity: .16; }
+  .chips span { font-size: 17px; color: #2a3758; padding: 10px 18px; border: 1px solid rgba(0,32,91,.14); border-radius: 999px; background: #fff; }
+  .mark { position: absolute; right: -40px; top: 40px; width: 560px; opacity: .07; }
 </style>
 </head>
 <body>
-  <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 50V32c0-11 9-20 20-20s20 9 20 20v18" stroke="url(#g)" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="50" r="3" fill="#3ee0ff"/><circle cx="32" cy="14.5" r="3" fill="#7cf2c4"/><circle cx="52" cy="50" r="3" fill="#3ee0ff"/><defs><linearGradient id="g" x1="12" y1="50" x2="52" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#3ee0ff"/><stop offset="1" stop-color="#7cf2c4"/></linearGradient></defs></svg>
+  <img class="mark" src="../public/assets/arch.svg" alt="">
   <div class="wrap">
     <div class="brand">
-      <svg viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M12 50V32c0-11 9-20 20-20s20 9 20 20v18" stroke="url(#g2)" stroke-width="6" stroke-linecap="round"/><circle cx="12" cy="50" r="4.5" fill="#3ee0ff"/><circle cx="32" cy="14.5" r="4.5" fill="#7cf2c4"/><circle cx="52" cy="50" r="4.5" fill="#3ee0ff"/><defs><linearGradient id="g2" x1="12" y1="50" x2="52" y2="12" gradientUnits="userSpaceOnUse"><stop stop-color="#3ee0ff"/><stop offset="1" stop-color="#7cf2c4"/></linearGradient></defs></svg>
-      <div>CustomArch<span>.dental</span></div>
+      <img src="../public/assets/logo-mark.svg" alt="Custom Arch Dental">
+      <span>Custom <em>Arch</em> Dental</span>
     </div>
     <div>
       <div class="eyebrow">Full-arch dental laboratory</div>
-      <h1>Full-arch restorations,<br><span class="grad">engineered end to end.</span></h1>
+      <h1>Full-arch restorations,<br><span class="accent">engineered end to end.</span></h1>
     </div>
     <div class="foot">
       <div class="chips"><span>DSOs</span><span>Clinics</span><span>Labs</span></div>

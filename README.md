@@ -1,6 +1,6 @@
 # customarch.dental
 
-Landing site for **CustomArch Dental**, a technology-first full-arch dental laboratory serving DSOs, clinics, and partner labs.
+Landing site for **Custom Arch Dental**, a technology-first full-arch dental laboratory serving DSOs, clinics, and partner labs.
 
 The site is static HTML/CSS/JS served by a single **Cloudflare Worker** that also:
 
@@ -20,16 +20,21 @@ public/                  Static site (served by Workers Static Assets)
   index.html             Landing page
   404.html               Not-found page
   robots.txt             Disallow-all while in preview
+  favicon.svg, og.png    Generated brand assets (see below)
   assets/styles.css      Styles
   assets/app.js          Nav, reveal animations, contact form
+  assets/logo*.svg       Generated logo files (mark, lockup, white lockup, arch)
   assets/fonts/          Self-hosted Inter + Manrope (variable, latin subset)
 src/
   index.ts               Worker: host redirects → preview gate → API → static assets
   gate.ts                Server-rendered password page
   inquiry.ts             Contact form → Resend (optional)
+  brand.generated.ts     Logo <symbol> for server-rendered pages (generated)
   http.ts, env.ts        Helpers and binding types
 scripts/
-  arch.mjs               Regenerates the hero arch illustration in index.html
+  brand.mjs              Single source of truth for the logo → all brand assets
+  arch.mjs               Regenerates the hero case-plan illustration in index.html
+  lib/stroke.mjs         Tapered-stroke helper shared by both generators
   og.html                Template for the Open Graph image (public/og.png)
 wrangler.jsonc           Worker config: assets, vars, custom domains
 .github/workflows/       CI: typecheck + dry-run on PRs, deploy on main
@@ -122,7 +127,7 @@ Then open `https://customarch.dental`, enter the password, and you're in.
 - A correct password sets an `HttpOnly; Secure; SameSite=Lax` cookie valid for **30 days**, signed with HMAC-SHA256 using `SESSION_SECRET` and bound to the current `SITE_PASSWORD`. Changing either one logs everyone out.
 - Password comparison is constant-time.
 - While the gate is on, all responses carry `X-Robots-Tag: noindex, nofollow` and `Cache-Control: private`, and `robots.txt` disallows everything.
-- Always public: `/robots.txt`, `/favicon.svg`, and `/assets/fonts/*` (the password page needs them).
+- Always public: `/robots.txt`, `/favicon.svg`, `/assets/arch.svg`, and `/assets/fonts/*` (the password page needs them).
 - Endpoints: `POST /__preview/login`, `GET /__preview/logout` (also linked in the footer while gated).
 
 **Recommended:** add a rate-limiting rule for the login endpoint so the password can't be brute-forced. Cloudflare → `customarch.dental` → **Security** → **WAF** → **Rate limiting rules** → *Create*: if URI path equals `/__preview/login` and method `POST`, more than 10 requests per minute → Block. The Free plan includes one rate-limiting rule.
@@ -161,18 +166,45 @@ Delivery uses [Resend](https://resend.com). Until it's configured, the form tell
 ```bash
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put INQUIRY_TO        # inbox that receives inquiries
-npx wrangler secret put INQUIRY_FROM      # optional, default: CustomArch Dental <inquiries@customarch.dental>
+npx wrangler secret put INQUIRY_FROM      # optional, default: Custom Arch Dental <inquiries@customarch.dental>
 ```
 
 The `INQUIRY_FROM` domain must be verified in Resend.
 
 ---
 
+## Brand
+
+The CAD mark is defined once, in code, in `scripts/brand.mjs` (geometry traced from the master logo) and every brand file is generated from it:
+
+| File | Use |
+| --- | --- |
+| `public/assets/logo-mark.svg` | Mark only, navy letters and blue arch |
+| `public/assets/logo.svg` | Mark + "CUSTOM ARCH DENTAL" lockup, font embedded, safe to send to printers and partners |
+| `public/assets/logo-white.svg` | Lockup for navy backgrounds |
+| `public/assets/arch.svg` | The arch alone, used as a CSS mask for eyebrow glyphs and background art |
+| `public/favicon.svg` | A heavier arch that still reads at 16 px |
+| `src/brand.generated.ts` | The mark as an SVG `<symbol>` for the password page |
+
+Pages reference the mark inline with `<svg class="brand-mark"><use href="#ca-mark"/></svg>`; the letters take `currentColor` and the arch takes `--blue`, so the footer flips to white + light blue with two CSS variables.
+
+Palette (CSS variables in `public/assets/styles.css`):
+
+| Token | Value | Role |
+| --- | --- | --- |
+| `--navy` | `#00205B` | Primary: letters, headings, buttons, contact/footer background |
+| `--blue` | `#3870B8` | Secondary: the arch, accents, eyebrows, links, icons |
+| `--blue-300` | `#7FA8E0` | Arch and accents on navy |
+| `--blue-100` / `--blue-50` | `#E6EEF9` / `#F3F7FC` | Tints for icon discs and hover fills |
+
+Design rules the pages follow: white surfaces, 1 px hairlines in navy at 12%, pill-shaped buttons and fields (the mark's round terminals), 1.5 px monoline icons, Manrope at 600 for headings and tracked small caps for labels.
+
 ## Regenerating assets
 
-- **Hero arch illustration** (`public/index.html`): `node scripts/arch.mjs` after editing `scripts/arch.mjs`.
+- **Logo, favicon, arch glyph, brand symbol**: `node scripts/brand.mjs` after editing `scripts/brand.mjs`. It also re-injects the `<symbol>` into `public/index.html` and `public/404.html`.
+- **Hero case-plan illustration** (`public/index.html`): `node scripts/arch.mjs`.
 - **Open Graph image** (`public/og.png`, 1200×630): edit `scripts/og.html`, then
-  `npx playwright screenshot --viewport-size=1200,630 scripts/og.html public/og.png`.
+  `npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/og.html" public/og.png`.
 
 ---
 
