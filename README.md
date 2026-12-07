@@ -22,7 +22,8 @@ public/                  Static site (served by Workers Static Assets)
   robots.txt             Disallow-all while in preview
   favicon.svg, og.png    Generated brand assets (see below)
   assets/styles.css      Styles
-  assets/app.js          Nav, reveal animations, contact form
+  assets/boot.js         Runs before first paint: marks JS available, decides whether the intro plays
+  assets/app.js          Motion engine, scroll story, rail, nav, contact form
   assets/logo*.svg       Generated logo files (mark, lockup, white lockup, arch)
   assets/fonts/          Self-hosted Inter + Manrope (variable, latin subset)
 src/
@@ -199,10 +200,21 @@ Palette (CSS variables in `public/assets/styles.css`):
 
 Design rules the pages follow: white surfaces, 1 px hairlines in navy at 12%, pill-shaped buttons and fields (the mark's round terminals), 1.5 px monoline icons, Manrope at 600 for headings and tracked small caps for labels.
 
+## Motion
+
+All motion is hand-rolled in `public/assets/app.js` (no libraries, about 9 KB) and driven by one `requestAnimationFrame` loop that only runs while a value is still settling.
+
+- **Scroll-linked values are lerped**, so parallax, the story and the rail feel smooth without hijacking native scrolling.
+- **Intro curtain**: the mark draws itself (the letters as stroked paths, the arch as a rising clip), then the curtain lifts and the hero stages in word by word. Plays once per session (`sessionStorage`), never under reduced motion.
+- **Workflow story**: the case-plan panel is `position: sticky`; the four steps scroll past it and each step scrubs its own animation (scan points and targets, arch and tooth outlines drawing, a mill head travelling the arch with toolpath hatching, fit checks and the verified badge). State is written straight to SVG elements each frame.
+- **Technology rail**: a pinned section whose height is the track's overflow, so vertical scroll translates the cards sideways. Below 900 px or under reduced motion it is a normal stacked list.
+- **Everywhere**: a scroll progress line in the header, header hides on scroll-down, scrollspy nav dot, capabilities marquee that drifts and accelerates with the wheel, masked word reveals on headings, parallax arch glyphs, a materials arch that rises with scroll, magnetic buttons and card tilt/spotlight on fine pointers.
+- **Fallbacks**: without JS everything is visible and static (`html.js` gates every hidden initial state); `prefers-reduced-motion` disables autoplay and parallax and snaps scroll-driven states.
+
 ## Regenerating assets
 
 - **Logo, favicon, arch glyph, brand symbol**: `node scripts/brand.mjs` after editing `scripts/brand.mjs`. It also re-injects the `<symbol>` into `public/index.html` and `public/404.html`.
-- **Hero case-plan illustration** (`public/index.html`): `node scripts/arch.mjs`.
+- **Hero case-plan and workflow story visuals** (`public/index.html`): `node scripts/arch.mjs`.
 - **Open Graph image** (`public/og.png`, 1200×630): edit `scripts/og.html`, then
   `npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/og.html" public/og.png`.
 
