@@ -223,5 +223,6 @@ All motion is hand-rolled in `public/assets/app.js` (no libraries, about 9 KB) a
 ## Placeholders to confirm before launch
 
 - `hello@customarch.dental` (contact email, JSON-LD, form fallback copy)
-- Copy in the Solutions / Workflow / Technology / Materials sections — written as a starting point, not verified claims
+- Copy in the Solutions / Workflow / Technology sections — written as a starting point, not verified claims
+- The Catalog section is built from the lab's line-item list (54 items), with prices and client-specific packages left out. "Digital D Wax" is presented as "Digital diagnostic wax-up"; correct it if that's wrong
 - "We reply within one business day" in the contact form
