@@ -144,7 +144,7 @@
             w.appendChild(inner); frag.appendChild(w);
           }
           node.replaceChild(frag, child);
-        } else if (child.nodeType === Node.ELEMENT_NODE && child.tagName !== "BR") walk(child);
+        } else if (child.nodeType === Node.ELEMENT_NODE && child.tagName !== "BR" && !child.hasAttribute("data-nosplit")) walk(child);
       }
     };
     walk(el);
@@ -273,6 +273,56 @@
     layout();
     S.onMeasure.unshift(layout); // before tracks re-measure, since the height changes
     track(rail, "pin", (ps) => { if (shift) trackEl.style.transform = `translate3d(${(-ps * shift).toFixed(1)}px,0,0)`; });
+  }
+
+  // =========================================================================
+  // Hero: rotating specialty word, and the case plan re-targets to match
+  // =========================================================================
+  const rotator = $(".rotator");
+  if (rotator) {
+    const words = $$(".rotator-word", rotator);
+    const panel = $(".hero .panel");
+    let states = {};
+    try { states = JSON.parse(panel?.dataset.states || "{}"); } catch { states = {}; }
+    const keyed = panel ? $$("[data-key]", panel) : [];
+    let index = 0, timer = 0;
+    const show = (n, animate) => {
+      const prev = words[index];
+      index = n;
+      const next = words[n];
+      words.forEach((w) => w.classList.remove("is-out"));
+      if (animate && prev && prev !== next) { prev.classList.remove("is-current"); prev.classList.add("is-out"); setTimeout(() => prev.classList.remove("is-out"), 900); }
+      else words.forEach((w) => w.classList.remove("is-current"));
+      next.classList.add("is-current");
+      if (!panel) return;
+      const state = next.dataset.state, copy = states[state];
+      const apply = () => { panel.dataset.state = state; if (copy) keyed.forEach((el) => { const v = copy[el.dataset.key]; if (v != null) el.textContent = v; }); };
+      if (animate && !RM) { panel.classList.add("is-swapping"); setTimeout(() => { apply(); panel.classList.remove("is-swapping"); }, 260); }
+      else apply();
+    };
+    const start = () => { if (RM || words.length < 2 || timer) return; timer = setInterval(() => { if (document.visibilityState === "visible") show((index + 1) % words.length, true); }, 4200); };
+    // First word lands with the headline reveal; the loop starts afterwards.
+    setTimeout(() => { show(0, false); start(); }, doc.classList.contains("intro") ? 1700 : 450);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState !== "visible") { clearInterval(timer); timer = 0; } else start(); });
+  }
+
+  // =========================================================================
+  // Counters: count up once when they scroll into view
+  // =========================================================================
+  const counters = $$("[data-count]");
+  if (counters.length) {
+    const fmt = (n) => Math.round(n).toLocaleString("en-US");
+    const run = (el) => {
+      const target = Number(el.dataset.count) || 0;
+      if (RM) { el.textContent = fmt(target); return; }
+      const t0 = performance.now(), dur = 1500;
+      const tick = (now) => { const t = clamp((now - t0) / dur); const e = 1 - Math.pow(1 - t, 3); el.textContent = fmt(target * e); if (t < 1) requestAnimationFrame(tick); };
+      requestAnimationFrame(tick);
+    };
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => { for (const e of entries) if (e.isIntersecting) { run(e.target); io.unobserve(e.target); } }, { threshold: 0.4 });
+      counters.forEach((el) => io.observe(el));
+    } else counters.forEach(run);
   }
 
   // =========================================================================
