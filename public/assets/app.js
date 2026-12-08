@@ -285,6 +285,7 @@
     let states = {};
     try { states = JSON.parse(panel?.dataset.states || "{}"); } catch { states = {}; }
     const keyed = panel ? $$("[data-key]", panel) : [];
+    if (panel && !RM) panel.dataset.state = ""; // blank sheet until the first word lands, so the first sketch draws in too
     let index = 0, timer = 0;
     const show = (n, animate) => {
       const prev = words[index];
