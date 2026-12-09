@@ -5,13 +5,16 @@
 //   <!--BLUEPRINT--> exploded full-arch elevation for the precision banner (draws in with scroll)
 // Run: node scripts/arch.mjs            (rewrites public/index.html)
 //      node scripts/arch.mjs --export DIR   (also writes standalone SVGs with inline styles, for design tools)
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { cubic, taperedPath } from "./lib/stroke.mjs";
 import { heroStates, blueprint } from "./drawings.mjs";
 
 const W = 560, H = 470;
 const f = (n) => n.toFixed(1);
+// Optional: line work traced from the lab's own design file (node scripts/mesh-sketch.mjs design.stl)
+const designFile = new URL("./data/design.json", import.meta.url);
+const design = existsSync(designFile) ? JSON.parse(readFileSync(designFile, "utf8")) : null;
 
 // ---------------------------------------------------------------- shared frame
 const gridDefs = `<pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="rgba(0,32,91,.12)"/></pattern>`;
@@ -29,16 +32,16 @@ const pill = (text, inline = false, x = 28, y = 42) => {
 
 // ---------------------------------------------------------------- hero sketchbook
 const STATES = [
-  ["arch", "FULL ARCH · HYBRID · FRONTAL"],
+  ["arch", design ? "FULL ARCH · ONE PIECE" : "FULL ARCH · HYBRID · FRONTAL"],
   ["crown", "SINGLE CROWN · TOOTH 30"],
   ["denture", "COMPLETE DENTURE · LATERAL"],
   ["bridge", "IMPLANT BRIDGE · 3 UNITS"],
   ["guide", "SURGICAL GUIDE · SECTION"],
 ];
-const heroSketches = heroStates("class");
+const heroSketches = heroStates("class", 11, design);
 const hero = `<svg class="arch" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="arch-title arch-desc">
       <title id="arch-title">Case sketches</title>
-      <desc id="arch-desc">Hand-drawn technical sketches that change with the headline: a full-arch hybrid seen from the front, a single crown lifted off its prepared tooth, a complete upper denture in profile, a three-unit bridge on two implants, and a surgical guide in cross-section.</desc>
+      <desc id="arch-desc">Hand-drawn technical sketches that change with the headline: a one-piece full-arch prosthesis seen from the front, a single crown lifted off its prepared tooth, a complete upper denture in profile, a three-unit bridge on two implants, and a surgical guide in cross-section.</desc>
       <defs>
         ${gridDefs}
         <linearGradient id="scan" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3870b8" stop-opacity="0"/><stop offset="1" stop-color="#3870b8" stop-opacity=".14"/></linearGradient>
@@ -145,7 +148,7 @@ const grid = `<svg class="pgrid" viewBox="0 0 ${GW} ${GH}" preserveAspectRatio="
 
 // ---------------------------------------------------------------- precision banner: exploded hybrid elevation
 const bp = `<svg class="blueprint-svg" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-      ${blueprint("class")}
+      ${blueprint("class", design)}
     </svg>`;
 
 // ---------------------------------------------------------------- write
@@ -161,16 +164,16 @@ inject("STORY", story);
 inject("GRID", grid);
 inject("BLUEPRINT", bp);
 writeFileSync(file, html);
-console.log(`index.html written: ${STATES.length} hero sketches, ${nodes.length} story teeth, ${gridLines.length} grid lines, blueprint ${bp.length} chars`);
+console.log(`index.html written (${design ? "design file: " + design.source : "synthetic drawings"}): ${STATES.length} hero sketches, ${nodes.length} story teeth, ${gridLines.length} grid lines, blueprint ${bp.length} chars`);
 
 // Optional: standalone SVGs with inline styling (no site CSS needed)
 const exp = process.argv.indexOf("--export");
 if (exp > -1 && process.argv[exp + 1]) {
   const dir = process.argv[exp + 1];
   mkdirSync(dir, { recursive: true });
-  const inlineSketches = heroStates("inline");
+  const inlineSketches = heroStates("inline", 11, design);
   const paper = (inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">\n<defs>${gridDefs}</defs>\n<rect width="${W}" height="${H}" fill="#fff"/><rect width="${W}" height="${H}" fill="url(#grid)"/>\n${inner}\n${corners(true)}\n</svg>\n`;
   for (const [k, label] of STATES) writeFileSync(join(dir, `hero-${k}.svg`), paper(`${inlineSketches[k]}\n${pill(label, true)}`));
-  writeFileSync(join(dir, "blueprint.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">\n${blueprint("inline")}\n</svg>\n`);
+  writeFileSync(join(dir, "blueprint.svg"), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">\n${blueprint("inline", design)}\n</svg>\n`);
   console.log(`exported ${STATES.length + 1} standalone SVGs to ${dir}`);
 }

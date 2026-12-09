@@ -7,7 +7,7 @@
  *               and a stagger index in --i.
  * mode "inline": presentation attributes are inlined (standalone files, e.g. for the design canvas).
  */
-export function makeSketch({ mode = "class", palette = LIGHT, prefix = "sk", seed = 1 } = {}) {
+export function makeSketch({ mode = "class", palette = LIGHT, prefix = "sk", seed = 1, iScale = 1 } = {}) {
   let n = 0, clipN = 0, s = seed >>> 0 || 1;
   const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
   const f = (v) => (+v).toFixed(1);
@@ -31,7 +31,7 @@ export function makeSketch({ mode = "class", palette = LIGHT, prefix = "sk", see
     return out.join(" ");
   };
   /** Stroke element that draws itself in (pathLength=1 + stagger index). */
-  const draw = (d, role = "ink", extra = {}) => `<path d="${d}" pathLength="1" ${attrs(role, { style: mode === "class" ? `--i:${n++}` : undefined, ...extra }, "sk-draw")}/>`;
+  const draw = (d, role = "ink", extra = {}) => `<path d="${d}" pathLength="1" ${attrs(role, { style: mode === "class" ? `--i:${Math.round(n++ * iScale)}` : undefined, ...extra }, "sk-draw")}/>`;
   const shape = (d, role, extra = {}) => `<path d="${d}" ${attrs(role, extra)}/>`;
 
   /** Hand-drawn wobble: low-frequency displacement along a polyline. */
@@ -68,6 +68,12 @@ export function makeSketch({ mode = "class", palette = LIGHT, prefix = "sk", see
     if (double) out += draw(smooth(wobble(densify(pts, 9, close), amp * 1.6), close), "ink2");
     return out;
   };
+  /** Polyline from measured points (no smoothing): a light wobble keeps the hand, the geometry stays true. */
+  const stroke = (pts, { role = "ink", amp = 0.35, double = false, close = false } = {}) => {
+    let out = draw(toD(wobble(pts, amp), close), role);
+    if (double) out += draw(toD(wobble(pts, amp * 1.8), close), "ink2");
+    return out;
+  };
   const line = (x1, y1, x2, y2, role = "ink", amp = 0.8) => draw(toD(wobble(densify([[x1, y1], [x2, y2]], 8), amp)), role);
   /** Parallel hatching clipped to a polygon. */
   const hatch = (poly, { angle = 45, spacing = 6, role = "hatch" } = {}) => {
@@ -93,7 +99,7 @@ export function makeSketch({ mode = "class", palette = LIGHT, prefix = "sk", see
   /** Leader line from a feature to a labelled dot. */
   const callout = (x, y, tx, ty, label, { anchor = "start" } = {}) => shape(`M ${f(x)} ${f(y)} L ${f(tx)} ${f(ty)}`, "dimline") + `<circle cx="${f(tx)}" cy="${f(ty)}" r="2.2" ${attrs("dot")}/>` + text(tx + (anchor === "end" ? -7 : anchor === "middle" ? 0 : 7), ty + (anchor === "middle" ? -8 : 3), label, { anchor });
   const soft = (pts) => shape(smooth(densify(pts, 8, true), true), "soft");
-  return { f, rnd, draw, shape, wobble, toD, smooth, densify, outline, line, hatch, text, dim, callout, soft, attrs, palette, mode };
+  return { f, rnd, draw, shape, wobble, toD, smooth, densify, outline, stroke, line, hatch, text, dim, callout, soft, attrs, palette, mode };
 }
 
 export const LIGHT = { ink: "#00205B", accent: "#3870B8", soft: "#e6eef9", label: "rgba(0,32,91,.55)", hatchOpacity: 0.4 };

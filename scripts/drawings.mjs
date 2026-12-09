@@ -43,12 +43,15 @@ const gumLine = (sk, x1, x2, y) => { const pts = []; for (let x = x1; x <= x2; x
 const titleBlock = (sk, str) => sk.text(532, 58, str, { anchor: "end" });
 
 // ------------------------------------------------------------------ hero states (560×470)
-export function heroStates(mode, seedBase = 11) {
-  const mk = (seed, prefix) => makeSketch({ mode, palette: LIGHT, prefix, seed: seedBase + seed });
+export function heroStates(mode, seedBase = 11, design = null) {
+  const mk = (seed, prefix, iScale = 1) => makeSketch({ mode, palette: LIGHT, prefix, seed: seedBase + seed, iScale });
   const out = {};
 
-  // A · Full-arch hybrid, frontal elevation, exploded off its multi-unit abutments
-  { const sk = mk(1, "ska"); let g = "";
+  // A (from a design file) · the lab's own full-arch design, frontal elevation traced from the mesh
+  if (design?.views?.frontal) { out.arch = designArch(mk(1, "ska", 0.5), design); }
+
+  // A (synthetic) · Full-arch hybrid, frontal elevation, exploded off its multi-unit abutments
+  if (!out.arch) { const sk = mk(1, "ska"); let g = "";
     const top = 262; const teeth = upperRow(280, top).sort((a, b) => a.cx - b.cx);
     const scallop = [[94, top - 34]]; teeth.forEach((t) => { scallop.push([t.cx - t.w / 2 + 2, top - 2]); scallop.push([t.cx, top + 9]); }); scallop.push([466, top - 34]);
     const band = [[88, top - 40], ...scallop.slice(1, -1), [472, top - 40], [470, top - 56], [280, top - 66], [90, top - 56]];
@@ -148,7 +151,8 @@ export function heroStates(mode, seedBase = 11) {
 }
 
 // ------------------------------------------------------------------ exploded hybrid (banner, dark)
-export function blueprint(mode) {
+export function blueprint(mode, design = null) {
+  if (design?.views?.occlusal) return designBlueprint(makeSketch({ mode, palette: DARK, prefix: "skbp", seed: 41, iScale: 0.28 }), design);
   const sk = makeSketch({ mode, palette: DARK, prefix: "skbp", seed: 41 });
   let g = "";
   const cx = 330;
@@ -181,5 +185,82 @@ export function blueprint(mode) {
   g += sk.callout(cx - 118, 258, 90, 290, "MULTI-UNIT · 3 MM COLLAR");
   g += `<g transform="translate(26 40)">` + sk.text(0, 0, "CASE 2431 · MAXILLA") + sk.text(0, 16, "SCAN 12 µm · 5-AXIS MILL") + sk.text(0, 32, "TOLERANCE ±20 µm") + `</g>`;
   g += sk.text(26, 450, "EXPLODED ELEVATION · NOT TO SCALE");
+  return g;
+}
+
+// ------------------------------------------------------------------ drawings traced from a design file (scripts/data/design.json)
+const extent = (view) => { let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; for (const l of view.lines) for (const [u, v] of l.pts) { if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v; } return { u0, u1, v0, v1 }; };
+/** Ink the traced line work: silhouettes in ink (optionally double-passed), creases fainter. */
+const drawView = (sk, view, P, { silAmp = 0.35, creaseAmp = 0.3, double = true } = {}) => {
+  let g = "";
+  for (const l of view.lines) if (l.kind === "sil") g += sk.stroke(l.pts.map(P), { role: "ink", amp: silAmp, double });
+  for (const l of view.lines) if (l.kind === "crease") g += sk.stroke(l.pts.map(P), { role: "ink2", amp: creaseAmp });
+  return g;
+};
+const mm = (v) => `${Number(v).toFixed(1)} MM`;
+
+/** Hero state: frontal elevation of the design, with its real width and height. */
+export function designArch(sk, design) {
+  const fv = design.views.frontal, e = extent(fv), S = 6.5;
+  const cx = 280, cy = 248, ox = cx - ((e.u1 - e.u0) * S) / 2, oy = cy - ((e.v1 - e.v0) * S) / 2;
+  const P = ([u, v]) => [ox + (u - e.u0) * S, oy + (e.v1 - v) * S];
+  const [xl, yt] = P([e.u0, e.v1]), [xr, yb] = P([e.u1, e.v0]);
+  let g = drawView(sk, fv, P);
+  const xm = (xl + xr) / 2;
+  g += sk.shape(`M ${sk.f(xm)} ${sk.f(yt - 18)} L ${sk.f(xm)} ${sk.f(yb + 12)}`, "construction");
+  g += sk.dim(xl, yb + 24, xr, yb + 24, `ARCH WIDTH ${mm(design.measures.width)}`, { side: 1 });
+  g += sk.dim(xr + 18, yt, xr + 18, yb, mm(design.measures.height), { side: -1, anchor: "start", off: 8 });
+  const n = design.channels.length;
+  if (n) {
+    const post = design.channels.reduce((a, b) => (b.x > a.x ? b : a)); // frontal u = model y
+    const [px] = P([post.y, 0]);
+    g += sk.callout(px, yb - 8, 522, 400, `${n} SCREW-ACCESS CHANNELS BELOW`, { anchor: "end" });
+  }
+  g += sk.callout(xm - 10, yt + 3, 58, 150, "ONE PIECE · 14 TEETH");
+  g += titleBlock(sk, "FRONTAL ELEVATION · DESIGN FILE");
+  return g;
+}
+
+/** Precision banner: occlusal plan of the design with the channels, real dimensions, and a section through a channel. */
+export function designBlueprint(sk, design) {
+  const ov = design.views.occlusal, e = extent(ov), S = 5.4;
+  const boxW = (e.u1 - e.u0) * S, boxH = (e.v1 - e.v0) * S;
+  const ox = 46 + (340 - boxW) / 2, oy = 96 + (254 - boxH) / 2;
+  const P = ([u, v]) => [ox + (u - e.u0) * S, oy + (e.v1 - v) * S]; // occlusal view: u = -y, v = -x
+  let g = drawView(sk, ov, P, { double: false });
+  const C = design.channels.map((c) => ({ ...c, px: P([-c.y, -c.x]) }));
+  for (const { px: [x, y] } of C) {
+    g += sk.shape(`M ${sk.f(x - 7)} ${sk.f(y)} a 7 7 0 1 0 14 0 a 7 7 0 1 0 -14 0`, "accent");
+    g += sk.shape(`M ${sk.f(x - 11)} ${sk.f(y)} L ${sk.f(x + 11)} ${sk.f(y)} M ${sk.f(x)} ${sk.f(y - 11)} L ${sk.f(x)} ${sk.f(y + 11)}`, "construction");
+  }
+  const sec = design.section;
+  const [xl, yt] = P([e.u0, e.v1]), [xr, yb] = P([e.u1, e.v0]);
+  if (sec && C.length) {
+    // cutting line A–A through the most posterior channel, along the section plane
+    const post = C.reduce((a, b) => (b.x > a.x ? b : a)); const [x, y] = post.px; const L = 9;
+    const dx = -sec.ex[1] * S, dy = sec.ex[0] * S;
+    g += sk.shape(`M ${sk.f(x - dx * L)} ${sk.f(y - dy * L)} L ${sk.f(x + dx * L)} ${sk.f(y + dy * L)}`, "construction");
+    g += sk.text(x - dx * (L + 2.4), y - dy * (L + 2.4) + 3, "A", { anchor: "middle" });
+    g += sk.text(x + dx * (L + 2.4), y + dy * (L + 2.4) + 3, "A", { anchor: "middle" });
+  }
+  g += sk.dim(xl, yb + 16, xr, yb + 16, `ARCH WIDTH ${mm(design.measures.width)}`, { side: 1 });
+  if (C.length > 1) {
+    const ya = Math.min(...C.map((c) => c.px[1])), yp = Math.max(...C.map((c) => c.px[1])), xd = xr + 14;
+    for (const { px: [x, y] } of C) if (y === ya || y === yp) g += sk.shape(`M ${sk.f(x + 12)} ${sk.f(y)} L ${sk.f(xd)} ${sk.f(y)}`, "construction");
+    g += sk.dim(xd, ya, xd, yp, `A-P SPREAD ${mm(design.measures.apSpread)}`, { side: -1, anchor: "start", off: 8 });
+  }
+  if (sec) {
+    // section inset, bottom right: exact cut face, hatched
+    const ix = 394, iy = 304, iw = 112, ih = 116; const sw = sec.x1 - sec.x0, sh = sec.y1 - sec.y0; const Ss = Math.min(iw / sw, ih / sh);
+    const Q = ([x, y]) => [ix + (iw - sw * Ss) / 2 + (x - sec.x0) * Ss, iy + (ih - sh * Ss) / 2 + (sec.y1 - y) * Ss];
+    const loop = sec.loops[0].map(Q);
+    g += sk.shape(sk.toD(loop, true), "soft");
+    g += sk.hatch(loop, { angle: 45, spacing: 5 });
+    g += sk.stroke(loop, { role: "ink", amp: 0.3, close: true });
+    g += sk.text(ix + iw / 2, iy - 10, "SECTION A-A", { anchor: "middle" });
+    g += sk.text(ix + iw / 2, iy + ih + 16, "SCREW CHANNEL", { anchor: "middle" });
+  }
+  g += `<g transform="translate(26 40)">` + sk.text(0, 0, `MANDIBLE · ${C.length} CHANNELS`) + sk.text(0, 16, `DESIGN FILE · ${design.triangles.toLocaleString("en-US")} FACETS`) + sk.text(0, 32, `${mm(design.measures.width)} × ${mm(design.measures.depth)} × ${mm(design.measures.height)}`) + `</g>`;
+  g += sk.text(26, 450, "OCCLUSAL PLAN · SECTION A-A · FROM THE DESIGN FILE");
   return g;
 }

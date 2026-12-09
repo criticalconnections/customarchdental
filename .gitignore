@@ -9,3 +9,6 @@ dist/
 *.log
 .DS_Store
 worker-configuration.d.ts
+
+# design meshes stay out of the repo; commit the traced JSON in scripts/data instead
+*.stl

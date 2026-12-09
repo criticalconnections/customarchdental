@@ -35,7 +35,9 @@ src/
 scripts/
   brand.mjs              Single source of truth for the logo → all brand assets
   arch.mjs               Regenerates the sketches and workflow visuals in index.html
-  drawings.mjs           The five hero sketches and the exploded hybrid for the precision banner
+  drawings.mjs           The five hero sketches and the precision drawing (synthetic, or traced from a design file)
+  mesh-sketch.mjs        Traces an STL into scripts/data/design.json (see "Sketching from a design file")
+  lib/mesh.mjs           STL reader, software depth/normal raster, line extraction, plane sections
   lib/sketch.mjs         Tiny technical-sketch renderer (wobble, hatching, dimensions, callouts)
   lib/stroke.mjs         Tapered-stroke helper shared by both generators
   og.html                Template for the Open Graph image (public/og.png)
@@ -224,6 +226,17 @@ All motion is hand-rolled in `public/assets/app.js` (no libraries, about 9 KB) a
   `npx playwright screenshot --viewport-size=1200,630 "file://$PWD/scripts/og.html" public/og.png`.
 
 ---
+
+## Sketching from a design file (STL)
+
+The hero's full-arch sketch and the Precision banner can be traced from one of the lab's own exocad or 3Shape exports instead of drawn by hand:
+
+```sh
+node scripts/mesh-sketch.mjs path/to/design.stl      # writes scripts/data/design.json
+node scripts/arch.mjs                                 # regenerates index.html from it
+```
+
+`mesh-sketch.mjs` welds the mesh, renders depth and normal buffers for the frontal, occlusal and intaglio views (software, no GPU), extracts silhouettes, occluding contours and valley creases in image space, thins and traces them into polylines, finds the screw-access channels, cuts an exact plane section through the most posterior channel, and measures arch width, depth, height and A-P spread off the geometry. Only the derived JSON (about 70 KB) is committed; `*.stl` is ignored. Delete `scripts/data/design.json` to fall back to the synthetic drawings. The current file was traced from a mandibular one-piece design on four implants.
 
 ## Placeholders to confirm before launch
 
